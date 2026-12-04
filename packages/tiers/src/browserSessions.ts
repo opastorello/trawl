@@ -203,6 +203,34 @@ export class BrowserSessions {
     })
   }
 
+  async click(
+    id: string,
+    budget: RequestBudget,
+    options: { selector?: string; text?: string; x?: number; y?: number },
+  ): Promise<void> {
+    if (!this.require(id).options.keepPage)
+      throw new RequestValidationError("Session does not retain a page; create it with keepPage", 400)
+    return this.use(id, "", budget, async (_handle, _context, _storage, page) => {
+      if (!page) throw new RequestValidationError("Session page is unavailable", 410)
+      if (options.selector) {
+        await page.click(options.selector, { timeout: budget.remaining() })
+      } else if (options.text) {
+        await page.getByText(options.text, { exact: true }).click({ timeout: budget.remaining() })
+      } else if (options.x !== undefined && options.y !== undefined) {
+        await page.mouse.click(options.x, options.y)
+      }
+    })
+  }
+
+  async type(id: string, budget: RequestBudget, selector: string, text: string): Promise<void> {
+    if (!this.require(id).options.keepPage)
+      throw new RequestValidationError("Session does not retain a page; create it with keepPage", 400)
+    return this.use(id, "", budget, async (_handle, _context, _storage, page) => {
+      if (!page) throw new RequestValidationError("Session page is unavailable", 410)
+      await page.fill(selector, text, { timeout: budget.remaining() })
+    })
+  }
+
   async use<T>(
     id: string,
     domain: string,

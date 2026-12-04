@@ -71,6 +71,46 @@ export function sessionsRoute(deps = getDeps, poolReady: () => unknown = getPool
         budget.dispose()
       }
     })
+    .post("/sessions/:id/click", async ({ params, body }) => {
+      if (typeof body !== "object" || body === null || Array.isArray(body))
+        throw new RequestValidationError("Request body must be a JSON object", 400)
+      const input = body as { selector?: string; text?: string; x?: number; y?: number; maxTimeout?: number }
+      if (!input.selector && !input.text && (input.x === undefined || input.y === undefined))
+        throw new RequestValidationError("click requires selector, text, or x/y coordinates", 400)
+      if (
+        input.maxTimeout !== undefined &&
+        (typeof input.maxTimeout !== "number" || !Number.isFinite(input.maxTimeout) || input.maxTimeout < 1)
+      )
+        throw new RequestValidationError("maxTimeout must be a positive number", 400)
+      const budget = new RequestBudget(input.maxTimeout ?? deps().defaultMaxTimeout ?? 30_000)
+      try {
+        await sessions().click(params.id, budget, { selector: input.selector, text: input.text, x: input.x, y: input.y })
+        return { status: "ok" }
+      } finally {
+        budget.dispose()
+      }
+    })
+    .post("/sessions/:id/type", async ({ params, body }) => {
+      if (typeof body !== "object" || body === null || Array.isArray(body))
+        throw new RequestValidationError("Request body must be a JSON object", 400)
+      const input = body as { selector: string; text: string; maxTimeout?: number }
+      if (typeof input.selector !== "string" || !input.selector.trim())
+        throw new RequestValidationError("selector must be a non-empty string", 400)
+      if (typeof input.text !== "string")
+        throw new RequestValidationError("text must be a string", 400)
+      if (
+        input.maxTimeout !== undefined &&
+        (typeof input.maxTimeout !== "number" || !Number.isFinite(input.maxTimeout) || input.maxTimeout < 1)
+      )
+        throw new RequestValidationError("maxTimeout must be a positive number", 400)
+      const budget = new RequestBudget(input.maxTimeout ?? deps().defaultMaxTimeout ?? 30_000)
+      try {
+        await sessions().type(params.id, budget, input.selector, input.text)
+        return { status: "ok" }
+      } finally {
+        budget.dispose()
+      }
+    })
     .post("/sessions/:id/solveCaptchas", async ({ params, body }) => {
       const input =
         typeof body === "object" && body !== null && !Array.isArray(body)
