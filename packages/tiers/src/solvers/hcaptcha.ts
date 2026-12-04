@@ -602,6 +602,11 @@ async function solveHcaptchaVision(
       .then(() => true)
       .catch(() => false)
     if (!ready) {
+      // Challenge closed - check if it was actually solved before giving up
+      if (await solved(Math.min(2000, Math.max(1, left())))) {
+        console.log("[hcaptcha] solved via vision ✓ (challenge closed)")
+        return true
+      }
       console.log("[hcaptcha] vision: no visual challenge to solve")
       return false
     }
