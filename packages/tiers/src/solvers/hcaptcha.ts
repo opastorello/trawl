@@ -156,6 +156,15 @@ async function humanDrag(
 
 async function clickCheckbox(page: Page, widget: FrameLocator, deadline: number, signal: AbortSignal): Promise<void> {
   const checkbox = widget.locator("#checkbox")
+  // Wait for the checkbox to be attached inside the iframe before interacting with it.
+  // The iframe can be attached while its content is still loading.
+  const checkboxReady = await checkbox
+    .waitFor({ state: "attached", timeout: Math.max(1, Math.min(15000, deadline - Date.now())) })
+    .then(() => true)
+    .catch(() => false)
+  if (!checkboxReady) {
+    throw new Error("hCaptcha checkbox did not appear in time")
+  }
   const sinceLoad = await attempt(() => page.evaluate(() => performance.now()))
   const settle = Math.max(0, CHECKBOX_SETTLE_MS - (typeof sinceLoad === "number" ? sinceLoad : CHECKBOX_SETTLE_MS))
   // Never let the pause eat more than a quarter of what is left for the whole solve.
