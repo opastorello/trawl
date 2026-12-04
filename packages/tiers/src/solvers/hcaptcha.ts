@@ -56,19 +56,40 @@ export async function solveHcaptcha(page: Page, timeoutMs = 30_000, signal?: Abo
     // Pick the first hCaptcha iframe (may be multiple on demo pages with difficulty tabs)
     const widget = page.frameLocator(WIDGET_FRAME).first()
 
-    // Step 1: click the checkbox
-    await clickCheckbox(page, widget, deadline, signal)
-    console.log("[hcaptcha] clicked checkbox")
-
-    // Return as soon as the checkbox passes; retain the full risk-scoring window.
-    const autoPassed = await widget
-      .locator('[aria-checked="true"]')
-      .waitFor({ state: "visible", timeout: Math.max(1, Math.min(2500, deadline - Date.now())) })
+    // Check if this is invisible mode (no checkbox) or regular mode
+    const hasCheckbox = await widget
+      .locator("#checkbox")
+      .waitFor({ state: "attached", timeout: Math.max(1, Math.min(3000, deadline - Date.now())) })
       .then(() => true)
       .catch(() => false)
-    if (autoPassed) {
-      console.log("[hcaptcha] auto-passed ✓")
-      return true
+
+    if (hasCheckbox) {
+      // Regular mode: click the checkbox
+      await clickCheckbox(page, widget, deadline, signal)
+      console.log("[hcaptcha] clicked checkbox")
+
+      // Return as soon as the checkbox passes; retain the full risk-scoring window.
+      const autoPassed = await widget
+        .locator('[aria-checked="true"]')
+        .waitFor({ state: "visible", timeout: Math.max(1, Math.min(2500, deadline - Date.now())) })
+        .then(() => true)
+        .catch(() => false)
+      if (autoPassed) {
+        console.log("[hcaptcha] auto-passed ✓")
+        return true
+      }
+    } else {
+      // Invisible mode: challenge should appear automatically, wait for it
+      console.log("[hcaptcha] invisible mode detected, waiting for challenge...")
+      const challengeAppeared = await page
+        .waitForSelector(CHALLENGE_FRAME, { timeout: Math.max(1, Math.min(15000, deadline - Date.now())), state: "attached" })
+        .then(() => true)
+        .catch(() => false)
+      if (!challengeAppeared) {
+        console.log("[hcaptcha] invisible mode: challenge did not appear")
+        return false
+      }
+      console.log("[hcaptcha] invisible mode: challenge appeared")
     }
 
     const challenge = page.frameLocator(CHALLENGE_FRAME).first()
