@@ -29,6 +29,17 @@ export interface SolveResult {
   solved: string[]
 }
 
+export type CaptchaType =
+  | "turnstile"
+  | "recaptcha"
+  | "hcaptcha"
+  | "geetest"
+  | "altcha"
+  | "friendly-captcha"
+  | "cap"
+  | "shumei"
+  | "baxia-nc"
+
 // Check for an in-page Turnstile widget via frame URLs and DOM polling.
 // Avoids page.waitForSelector whose timeout option is silently ignored by Camoufox -
 // it always uses the 30s Playwright default regardless of what we pass. We poll instead.
@@ -93,44 +104,71 @@ export async function solvePageCaptchas(
   external?: ExternalCaptchaSession,
   proxy?: string,
   detectionGraceMs = 0,
+  awaitTypes?: CaptchaType[],
 ): Promise<SolveResult> {
   if (timeoutMs <= 0 || signal?.aborted) return { attempted: [], solved: [] }
   const deadline = Date.now() + Math.max(0, timeoutMs)
   const attempted: string[] = []
   const solved: string[] = []
 
-  // Quick HTML scan - skip detection entirely for pages with no widget markers
-  const html = await page.content().catch(() => "")
-  const externalProfiles = (await external?.discover(page, html).catch(() => [])) ?? []
-  let mightHaveTurnstile = /cf-turnstile|cloudflare\.com\/turnstile/i.test(html)
-  let mightHaveRecaptcha = /g-recaptcha|google\.com\/recaptcha|recaptcha\.net|grecaptcha/i.test(html)
-  let mightHaveHcaptcha = /h-captcha|hcaptcha\.com/i.test(html)
-  if (mightHaveTurnstile || mightHaveRecaptcha || mightHaveHcaptcha) {
-    const hints = embeddedWidgetHints(html)
-    mightHaveTurnstile &&= hints.turnstile
-    mightHaveRecaptcha &&= hints.recaptcha
-    mightHaveHcaptcha &&= hints.hcaptcha
-  }
-  const mightHaveGeetest = /geetest|gt_container|initGeetest/i.test(html)
-  const mightHaveAltcha = hasAltchaMarkup(html)
-  const mightHaveCap = hasCapChallenge(html)
-  const mightHaveFriendlyCaptcha = hasFriendlyCaptchaMarkup(html)
-  const mightHaveShumei = hasShumeiMarkup(html)
-  const mightHaveBaxiaNc = hasBaxiaNcMarkup(html)
+  // When awaitTypes is specified, skip HTML scan and wait for those widget types to appear.
+  // This handles dynamically loaded captchas (e.g., after clicking a button).
+  let mightHaveTurnstile: boolean
+  let mightHaveRecaptcha: boolean
+  let mightHaveHcaptcha: boolean
+  let mightHaveGeetest: boolean
+  let mightHaveAltcha: boolean
+  let mightHaveCap: boolean
+  let mightHaveFriendlyCaptcha: boolean
+  let mightHaveShumei: boolean
+  let mightHaveBaxiaNc: boolean
+  let externalProfiles: string[] = []
 
-  if (
-    !mightHaveTurnstile &&
-    !mightHaveRecaptcha &&
-    !mightHaveHcaptcha &&
-    !mightHaveGeetest &&
-    !mightHaveAltcha &&
-    !mightHaveFriendlyCaptcha &&
-    !mightHaveCap &&
-    !mightHaveShumei &&
-    !mightHaveBaxiaNc &&
-    !externalProfiles.length
-  ) {
-    return { attempted: [], solved: [] }
+  if (awaitTypes && awaitTypes.length > 0) {
+    // Bypass HTML scan - trust the caller knows which captcha will appear
+    mightHaveTurnstile = awaitTypes.includes("turnstile")
+    mightHaveRecaptcha = awaitTypes.includes("recaptcha")
+    mightHaveHcaptcha = awaitTypes.includes("hcaptcha")
+    mightHaveGeetest = awaitTypes.includes("geetest")
+    mightHaveAltcha = awaitTypes.includes("altcha")
+    mightHaveCap = awaitTypes.includes("cap")
+    mightHaveFriendlyCaptcha = awaitTypes.includes("friendly-captcha")
+    mightHaveShumei = awaitTypes.includes("shumei")
+    mightHaveBaxiaNc = awaitTypes.includes("baxia-nc")
+  } else {
+    // Quick HTML scan - skip detection entirely for pages with no widget markers
+    const html = await page.content().catch(() => "")
+    externalProfiles = (await external?.discover(page, html).catch(() => [])) ?? []
+    mightHaveTurnstile = /cf-turnstile|cloudflare\.com\/turnstile/i.test(html)
+    mightHaveRecaptcha = /g-recaptcha|google\.com\/recaptcha|recaptcha\.net|grecaptcha/i.test(html)
+    mightHaveHcaptcha = /h-captcha|hcaptcha\.com/i.test(html)
+    if (mightHaveTurnstile || mightHaveRecaptcha || mightHaveHcaptcha) {
+      const hints = embeddedWidgetHints(html)
+      mightHaveTurnstile &&= hints.turnstile
+      mightHaveRecaptcha &&= hints.recaptcha
+      mightHaveHcaptcha &&= hints.hcaptcha
+    }
+    mightHaveGeetest = /geetest|gt_container|initGeetest/i.test(html)
+    mightHaveAltcha = hasAltchaMarkup(html)
+    mightHaveCap = hasCapChallenge(html)
+    mightHaveFriendlyCaptcha = hasFriendlyCaptchaMarkup(html)
+    mightHaveShumei = hasShumeiMarkup(html)
+    mightHaveBaxiaNc = hasBaxiaNcMarkup(html)
+
+    if (
+      !mightHaveTurnstile &&
+      !mightHaveRecaptcha &&
+      !mightHaveHcaptcha &&
+      !mightHaveGeetest &&
+      !mightHaveAltcha &&
+      !mightHaveFriendlyCaptcha &&
+      !mightHaveCap &&
+      !mightHaveShumei &&
+      !mightHaveBaxiaNc &&
+      !externalProfiles.length
+    ) {
+      return { attempted: [], solved: [] }
+    }
   }
 
   // Trigger IntersectionObserver-based lazy loading by scrolling, then wait briefly

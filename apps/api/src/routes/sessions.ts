@@ -1,5 +1,5 @@
 import { PoolExhaustedError } from "@trawl/browser"
-import { normalizeProxy, RequestBudget, RequestValidationError, validateSessionId } from "@trawl/tiers"
+import { type CaptchaType, normalizeProxy, RequestBudget, RequestValidationError, validateSessionId } from "@trawl/tiers"
 import type { CreateBrowserSession, SessionEvalRequest } from "@trawl/types"
 import { Elysia } from "elysia"
 import { getDeps, getPool } from "../deps"
@@ -67,6 +67,41 @@ export function sessionsRoute(deps = getDeps, poolReady: () => unknown = getPool
       const budget = new RequestBudget(deps().defaultMaxTimeout ?? 60_000)
       try {
         return { cookies: await sessions().cookies(params.id, budget) }
+      } finally {
+        budget.dispose()
+      }
+    })
+    .post("/sessions/:id/solveCaptchas", async ({ params, body }) => {
+      const input =
+        typeof body === "object" && body !== null && !Array.isArray(body)
+          ? (body as { maxTimeout?: number; awaitTypes?: string[] })
+          : {}
+      if (
+        input.maxTimeout !== undefined &&
+        (typeof input.maxTimeout !== "number" || !Number.isFinite(input.maxTimeout) || input.maxTimeout < 1)
+      )
+        throw new RequestValidationError("maxTimeout must be a positive number", 400)
+      const validTypes: CaptchaType[] = [
+        "turnstile",
+        "recaptcha",
+        "hcaptcha",
+        "geetest",
+        "altcha",
+        "friendly-captcha",
+        "cap",
+        "shumei",
+        "baxia-nc",
+      ]
+      let awaitTypes: CaptchaType[] | undefined
+      if (input.awaitTypes !== undefined) {
+        if (!Array.isArray(input.awaitTypes) || !input.awaitTypes.every((t) => validTypes.includes(t as CaptchaType)))
+          throw new RequestValidationError(`awaitTypes must be an array of: ${validTypes.join(", ")}`, 400)
+        awaitTypes = input.awaitTypes as CaptchaType[]
+      }
+      const budget = new RequestBudget(input.maxTimeout ?? deps().defaultMaxTimeout ?? 180_000)
+      try {
+        const result = await sessions().solveCaptchas(params.id, budget, awaitTypes)
+        return { attempted: result.attempted, solved: result.solved }
       } finally {
         budget.dispose()
       }

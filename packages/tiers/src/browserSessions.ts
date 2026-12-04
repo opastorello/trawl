@@ -2,6 +2,7 @@ import { type BrowserHandle, closeTemporaryContext, newFreshContext } from "@tra
 import type { BrowserSession, Cookie, CreateBrowserSession } from "@trawl/types"
 import type { Page } from "patchright"
 import type { AcquireOptions } from "./orchestrator"
+import { type CaptchaType, type SolveResult, solvePageCaptchas } from "./solvers"
 import { toCookies } from "./utils/cookies"
 import { RequestBudget } from "./utils/deadline"
 import { RequestValidationError } from "./utils/sanitize"
@@ -191,6 +192,15 @@ export class BrowserSessions {
 
   async cookies(id: string, budget: RequestBudget): Promise<Cookie[]> {
     return this.use(id, "", budget, async (_handle, context) => toCookies(await context.cookies()))
+  }
+
+  async solveCaptchas(id: string, budget: RequestBudget, awaitTypes?: CaptchaType[]): Promise<SolveResult> {
+    if (!this.require(id).options.keepPage)
+      throw new RequestValidationError("Session does not retain a page; create it with keepPage", 400)
+    return this.use(id, "", budget, async (_handle, _context, _storage, page) => {
+      if (!page) throw new RequestValidationError("Session page is unavailable", 410)
+      return solvePageCaptchas(page, budget.remaining(), budget.signal, undefined, undefined, 0, awaitTypes)
+    })
   }
 
   async use<T>(
