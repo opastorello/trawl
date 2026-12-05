@@ -48,6 +48,15 @@ export const BROWSER_GEOIP_IP = process.env.BROWSER_GEOIP_IP?.trim() || undefine
 if (BROWSER_GEOIP_IP && !isIP(BROWSER_GEOIP_IP)) {
   throw new Error("BROWSER_GEOIP_IP must be a valid IPv4 or IPv6 address")
 }
+// Runs the main pool behind a virtual display instead of headless. A headless browser has
+// no WebGL here; behind Xvfb it renders like a desktop browser and also serves headful work.
+export const BROWSER_VIRTUAL_DISPLAY = /^(1|true|yes)$/i.test(process.env.BROWSER_VIRTUAL_DISPLAY?.trim() ?? "")
+// Pins every browser to one advertised operating system; unset rotates the installed profiles.
+const browserOs = process.env.BROWSER_OS?.trim().toLowerCase() || undefined
+if (browserOs && !["windows", "macos", "linux"].includes(browserOs)) {
+  throw new Error("BROWSER_OS must be windows, macos or linux")
+}
+export const BROWSER_OS = browserOs as "windows" | "macos" | "linux" | undefined
 // "auto" derives the browser language from the egress IP, like the timezone; a BCP 47 tag pins it.
 export const BROWSER_LOCALE = process.env.BROWSER_LOCALE?.trim() || undefined
 if (BROWSER_LOCALE && BROWSER_LOCALE !== "auto" && !/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(BROWSER_LOCALE)) {

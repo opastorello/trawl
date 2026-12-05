@@ -323,6 +323,32 @@ BROWSER_LOCALE=auto   # or pt-BR, de-DE, ...
 
 Pages that localize their content are then served in that language.
 
+
+### `BROWSER_VIRTUAL_DISPLAY`
+
+**Default:** unset (headless)
+
+Runs the main browser pool behind a virtual display (Xvfb) instead of headless. Headless browsers
+in the container expose no WebGL; behind a virtual display they render like a desktop browser.
+The main pool then also serves headful work, so `BROWSER_HEADFUL_POOL_SIZE` can stay `0`. Each
+browser carries its own display, which adds memory per browser.
+
+```ini
+BROWSER_VIRTUAL_DISPLAY=true
+```
+
+### `BROWSER_OS`
+
+**Default:** unset (rotate the installed profiles)
+
+Pins every browser to one advertised operating system: `windows`, `macos` or `linux`. The Windows
+and macOS profiles exist only in images built with `CAMOUFOX_KEEP_SPOOFED_OS_FONTS=1`; startup
+fails with a clear error otherwise.
+
+```ini
+BROWSER_OS=windows
+```
+
 ### `BROWSER_ACQUIRE_TIMEOUT_MS`
 
 **Default:** `30000` (30 seconds)

@@ -114,6 +114,7 @@ export class BrowserPool {
   private hardwareConcurrency?: number
   private geoipIp?: string
   private locale?: string
+  private fingerprints: ReadonlyArray<(typeof FINGERPRINT_POOL)[number]>
   private blockAds: boolean
   private virtualDisplay: boolean
   private label: string
@@ -148,6 +149,7 @@ export class BrowserPool {
     hardwareConcurrency,
     geoipIp,
     locale,
+    os,
     blockAds = true,
     virtualDisplay = false,
     label = "pool",
@@ -172,6 +174,8 @@ export class BrowserPool {
     geoipIp?: string
     // A BCP 47 tag, or "auto" to take the language of the egress IP's country.
     locale?: string
+    // Pin every browser to one advertised operating system instead of rotating profiles.
+    os?: "windows" | "macos" | "linux"
     blockAds?: boolean
     virtualDisplay?: boolean
     label?: string
@@ -201,6 +205,12 @@ export class BrowserPool {
     this.hardwareConcurrency = hardwareConcurrency
     this.geoipIp = geoipIp
     this.locale = locale
+    const platform = os === "windows" ? "Win32" : os === "macos" ? "MacIntel" : "Linux"
+    this.fingerprints = os
+      ? FINGERPRINT_POOL.filter((profile) => profile.platform.startsWith(platform))
+      : FINGERPRINT_POOL
+    if (this.fingerprints.length === 0)
+      throw new Error(`No ${os} browser profile is available; build the image with CAMOUFOX_KEEP_SPOOFED_OS_FONTS=1`)
     this.blockAds = blockAds
     this.virtualDisplay = virtualDisplay
     this.label = label
@@ -238,7 +248,7 @@ export class BrowserPool {
       // Pick a fingerprint for this instance; the picked OS drives the browser's
       // navigator.platform, locale, timezone, and the HTTP UA the orchestrator sends.
       // Shuffled pool (not sequential) so 4 browsers don't all get the same fingerprint.
-      const fingerprint = FINGERPRINT_POOL[i % FINGERPRINT_POOL.length]
+      const fingerprint = this.fingerprints[i % this.fingerprints.length]
       if (this.coldBoot) {
         // Register sleeping capacity without launching. The first acquire launches
         // this entry alone so Camoufox's shared addon setup cannot race siblings.
