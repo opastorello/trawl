@@ -12,6 +12,7 @@ afterEach(async () => {
 })
 function app(runScrape?: typeof scrape) {
   let contextCount = 0
+  const actions: string[] = []
   // One browser per pool: the session manager pins a session's context to the
   // browser that created it and rejects a replacement.
   const browser = {
@@ -42,6 +43,18 @@ function app(runScrape?: typeof scrape) {
               page.closed = true
             },
             frames: () => [],
+            content: async () => "<html><body>No widget</body></html>",
+            click: async (selector: string) => {
+              actions.push(`click ${selector}`)
+            },
+            fill: async (selector: string, text: string) => {
+              actions.push(`fill ${selector}=${text}`)
+            },
+            mouse: {
+              click: async (x: number, y: number) => {
+                actions.push(`mouse ${x},${y}`)
+              },
+            },
           }
           pageList.push(page)
           return page
@@ -97,6 +110,7 @@ function app(runScrape?: typeof scrape) {
     },
     metrics,
     contextCount: () => contextCount,
+    actions,
   }
 }
 
@@ -266,4 +280,57 @@ test("eval and cookies validate input and reject sessions without a kept page", 
   expect((await send("/sessions/missing/eval", { expression: "1" })).status).toBe(404)
   expect((await send("/sessions/missing/cookies")).status).toBe(404)
   expect((await send("/sessions/plain/cookies")).status).toBe(200)
+})
+
+test("kept-page sessions click, type and solve captchas", async () => {
+  const { send, actions } = app()
+  await send("/sessions", { id: "web", keepPage: true })
+  expect(await send("/sessions/web/click", { selector: "#send" })).toMatchObject({
+    status: 200,
+    body: { status: "ok" },
+  })
+  expect((await send("/sessions/web/click", { x: 10, y: 20 })).status).toBe(200)
+  expect((await send("/sessions/web/type", { selector: "#phone", text: "" })).status).toBe(200)
+  expect(actions).toEqual(["click #send", "mouse 10,20", "fill #phone="])
+  expect(await send("/sessions/web/solveCaptchas", {})).toMatchObject({
+    status: 200,
+    body: { attempted: [], solved: [] },
+  })
+})
+
+test("click, type and solveCaptchas validate input and reject sessions without a kept page", async () => {
+  const { send, actions } = app()
+  await send("/sessions", { id: "web", keepPage: true })
+  for (const body of [
+    [],
+    null,
+    {},
+    { x: 10 },
+    { selector: "" },
+    { selector: 42 },
+    { text: {} },
+    { x: "10", y: 20 },
+    { x: 10, y: -1 },
+    { selector: "#a", maxTimeout: 0 },
+  ]) {
+    expect((await send("/sessions/web/click", body)).status).toBe(400)
+  }
+  for (const body of [[], {}, { selector: "#a" }, { selector: "", text: "a" }, { selector: "#a", text: 1 }]) {
+    expect((await send("/sessions/web/type", body)).status).toBe(400)
+  }
+  for (const body of [
+    [],
+    { awaitTypes: "hcaptcha" },
+    { awaitTypes: ["unknown"] },
+    { awaitTypes: [1] },
+    { maxTimeout: "1000" },
+  ]) {
+    expect((await send("/sessions/web/solveCaptchas", body)).status).toBe(400)
+  }
+  expect(actions).toEqual([])
+  await send("/sessions", { id: "plain" })
+  expect((await send("/sessions/plain/click", { selector: "#a" })).status).toBe(400)
+  expect((await send("/sessions/plain/type", { selector: "#a", text: "a" })).status).toBe(400)
+  expect((await send("/sessions/plain/solveCaptchas", {})).status).toBe(400)
+  expect((await send("/sessions/missing/click", { selector: "#a" })).status).toBe(404)
 })

@@ -29,16 +29,20 @@ export interface SolveResult {
   solved: string[]
 }
 
-export type CaptchaType =
-  | "turnstile"
-  | "recaptcha"
-  | "hcaptcha"
-  | "geetest"
-  | "altcha"
-  | "friendly-captcha"
-  | "cap"
-  | "shumei"
-  | "baxia-nc"
+export const CAPTCHA_TYPES = [
+  "turnstile",
+  "recaptcha",
+  "hcaptcha",
+  "geetest",
+  "altcha",
+  "friendly-captcha",
+  "cap",
+  "shumei",
+  "baxia-nc",
+] as const
+export type CaptchaType = (typeof CAPTCHA_TYPES)[number]
+
+const AWAITED_DETECT_MS = 15_000
 
 // Check for an in-page Turnstile widget via frame URLs and DOM polling.
 // Avoids page.waitForSelector whose timeout option is silently ignored by Camoufox -
@@ -190,7 +194,11 @@ export async function solvePageCaptchas(
   // 5s: Turnstile/reCAPTCHA iframes typically appear within 2s of page load;
   // dynamic script-mounted widgets (e.g. Mojeek ALTCHA) can take 2-4s to load module scripts.
   // Retain the original discovery window when verification overlaps page settling.
-  const DETECT_MS = Math.min(5_000 + Math.max(0, detectionGraceMs), Math.max(0, deadline - Date.now()))
+  // A widget the caller is waiting for is mounted by a page action, which can take longer.
+  const DETECT_MS = Math.min(
+    (awaitTypes?.length ? AWAITED_DETECT_MS : 5_000) + Math.max(0, detectionGraceMs),
+    Math.max(0, deadline - Date.now()),
+  )
 
   const recaptchaKind =
     mightHaveRecaptcha && !signal?.aborted && (await external?.canSolve(page, "recaptcha-v2-enterprise", proxy))
