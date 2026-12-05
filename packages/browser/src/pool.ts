@@ -113,6 +113,7 @@ export class BrowserPool {
   private contentProcesses!: number
   private hardwareConcurrency?: number
   private geoipIp?: string
+  private locale?: string
   private blockAds: boolean
   private virtualDisplay: boolean
   private label: string
@@ -146,6 +147,7 @@ export class BrowserPool {
     contentProcesses = 2,
     hardwareConcurrency,
     geoipIp,
+    locale,
     blockAds = true,
     virtualDisplay = false,
     label = "pool",
@@ -168,6 +170,8 @@ export class BrowserPool {
     contentProcesses?: number
     hardwareConcurrency?: number
     geoipIp?: string
+    // A BCP 47 tag, or "auto" to take the language of the egress IP's country.
+    locale?: string
     blockAds?: boolean
     virtualDisplay?: boolean
     label?: string
@@ -196,6 +200,7 @@ export class BrowserPool {
     this.contentProcesses = contentProcesses
     this.hardwareConcurrency = hardwareConcurrency
     this.geoipIp = geoipIp
+    this.locale = locale
     this.blockAds = blockAds
     this.virtualDisplay = virtualDisplay
     this.label = label
@@ -352,8 +357,9 @@ export class BrowserPool {
           : { "navigator.hardwareConcurrency": this.hardwareConcurrency }),
       },
       // Locale matches the picked fingerprint so navigator.language + HTTP Accept-Language
-      // + browser-side Intl locale all align.
-      locale: fingerprint.locale,
+      // + browser-side Intl locale all align. GeoIP always sets the timezone from the egress
+      // IP; "auto" lets it set the language too, so the two describe the same place.
+      ...(this.locale === "auto" ? {} : { locale: this.locale ?? fingerprint.locale }),
       timezone: fingerprint.timezone,
       // Camoufox 150.x managed-mode relies on `firefox_user_prefs` (Playwright
       // maps this to firefoxUserPrefs). The earlier `prefs` key was silently

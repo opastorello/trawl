@@ -308,6 +308,21 @@ are invalid. This setting applies to both browser pools, including cold starts a
 Update it when your public egress IP changes, including VPN exit changes. It does not configure a
 proxy or discover its IP; it replaces the startup lookup for the container's egress address.
 
+
+### `BROWSER_LOCALE`
+
+**Default:** unset (`en-US`)
+
+Language the browsers report (`navigator.language`, `Accept-Language`, `Intl`). GeoIP always sets
+the timezone from the egress IP, so the default pairs English with the local timezone. Set `auto`
+to take the language of the egress IP's country as well, or a language tag to pin one.
+
+```ini
+BROWSER_LOCALE=auto   # or pt-BR, de-DE, ...
+```
+
+Pages that localize their content are then served in that language.
+
 ### `BROWSER_ACQUIRE_TIMEOUT_MS`
 
 **Default:** `30000` (30 seconds)

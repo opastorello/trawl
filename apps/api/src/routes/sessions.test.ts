@@ -47,8 +47,18 @@ function app(runScrape?: typeof scrape) {
             click: async (selector: string) => {
               actions.push(`click ${selector}`)
             },
-            fill: async (selector: string, text: string) => {
-              actions.push(`fill ${selector}=${text}`)
+            locator: (selector: string) => ({
+              click: async () => {
+                actions.push(`focus ${selector}`)
+              },
+              fill: async (text: string) => {
+                actions.push(`clear ${selector}=${text}`)
+              },
+            }),
+            keyboard: {
+              type: async (character: string) => {
+                actions.push(`key ${character}`)
+              },
             },
             mouse: {
               click: async (x: number, y: number) => {
@@ -290,8 +300,8 @@ test("kept-page sessions click, type and solve captchas", async () => {
     body: { status: "ok" },
   })
   expect((await send("/sessions/web/click", { x: 10, y: 20 })).status).toBe(200)
-  expect((await send("/sessions/web/type", { selector: "#phone", text: "" })).status).toBe(200)
-  expect(actions).toEqual(["click #send", "mouse 10,20", "fill #phone="])
+  expect((await send("/sessions/web/type", { selector: "#phone", text: "a1" })).status).toBe(200)
+  expect(actions).toEqual(["click #send", "mouse 10,20", "focus #phone", "clear #phone=", "key a", "key 1"])
   expect(await send("/sessions/web/solveCaptchas", {})).toMatchObject({
     status: 200,
     body: { attempted: [], solved: [] },

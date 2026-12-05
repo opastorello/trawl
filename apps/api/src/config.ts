@@ -48,6 +48,11 @@ export const BROWSER_GEOIP_IP = process.env.BROWSER_GEOIP_IP?.trim() || undefine
 if (BROWSER_GEOIP_IP && !isIP(BROWSER_GEOIP_IP)) {
   throw new Error("BROWSER_GEOIP_IP must be a valid IPv4 or IPv6 address")
 }
+// "auto" derives the browser language from the egress IP, like the timezone; a BCP 47 tag pins it.
+export const BROWSER_LOCALE = process.env.BROWSER_LOCALE?.trim() || undefined
+if (BROWSER_LOCALE && BROWSER_LOCALE !== "auto" && !/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(BROWSER_LOCALE)) {
+  throw new Error('BROWSER_LOCALE must be "auto" or a language tag such as pt-BR')
+}
 // How long acquire() will poll for a free browser before rejecting with PoolExhaustedError.
 // Tune lower for fast-fail feedback; tune higher to let a small pool absorb longer browser queues.
 export const ACQUIRE_TIMEOUT_MS = positiveInteger(process.env.BROWSER_ACQUIRE_TIMEOUT_MS, 30_000)
