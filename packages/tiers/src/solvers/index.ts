@@ -50,9 +50,14 @@ const AWAITED_DETECT_MS = 15_000
 //
 // IMPORTANT: we distinguish in-page widgets from the CF interstitial (just-solved)
 // by requiring the page's own URL to NOT be a CF challenge/platform URL.
+// A mount that is empty and not displayed belongs to a prompt the site only shows on
+// demand; once it has stayed that way this long there is no widget to wait for.
+const DORMANT_MOUNT_MS = 1500
+
 async function detectTurnstile(page: Page, timeoutMs: number, signal?: AbortSignal): Promise<boolean> {
   const POLL_INTERVAL = 300
   const deadline = Date.now() + timeoutMs
+  let dormantSince: number | undefined
 
   while (Date.now() < deadline) {
     // If the current page is itself a CF challenge, skip - we're still in the interstitial,
@@ -78,17 +83,27 @@ async function detectTurnstile(page: Page, timeoutMs: number, signal?: AbortSign
         .evaluate(() => {
           if (
             document.querySelector(
-              'iframe[src*="challenges.cloudflare.com"], iframe[src*="cdn-cgi/challenge-platform"], .cf-turnstile, #cf-turnstile',
+              'iframe[src*="challenges.cloudflare.com"], iframe[src*="cdn-cgi/challenge-platform"]',
             )
           )
             return "iframe"
           const input = document.querySelector('input[name="cf-turnstile-response"]')
           if (input instanceof HTMLInputElement && input.value.length > 10) return "token"
-          return
+          const mounts = Array.from(document.querySelectorAll(".cf-turnstile, #cf-turnstile"))
+          if (mounts.some((mount) => mount.childElementCount > 0 || mount.checkVisibility?.() !== false))
+            return "iframe"
+          return mounts.length ? "dormant" : undefined
         })
         .catch(() => undefined)
 
       if (viaDOM === "iframe") return true
+      if (viaDOM === "dormant") {
+        dormantSince ??= Date.now()
+        if (Date.now() - dormantSince >= DORMANT_MOUNT_MS) {
+          console.log("[solvers] turnstile mount is empty and hidden, skipping")
+          return false
+        }
+      } else dormantSince = undefined
       if (viaDOM === "token") {
         console.log("[solvers] turnstile already auto-solved (token present)")
         return true

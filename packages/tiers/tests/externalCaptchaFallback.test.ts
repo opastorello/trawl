@@ -99,3 +99,16 @@ test("a rendered Turnstile widget keeps its full solving window", async () => {
   } as unknown as Page
   expect(await solveTurnstile(page, 30_000)).toBe(true)
 }, 30_000)
+
+test("an empty hidden Turnstile mount is skipped without waiting out the detection window", async () => {
+  const page = {
+    url: () => "https://example.com/owned-fixture",
+    content: async () =>
+      '<div style="display:none"><div id="cf-turnstile"></div></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>',
+    frames: () => [],
+    evaluate: async (fn: unknown) => (String(fn).includes('"dormant"') ? "dormant" : undefined),
+  } as unknown as Page
+  const started = Date.now()
+  expect(await solvePageCaptchas(page, 60_000)).toEqual({ attempted: [], solved: [] })
+  expect(Date.now() - started).toBeLessThan(4000)
+})
