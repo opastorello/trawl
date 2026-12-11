@@ -425,6 +425,7 @@ export const CAPTCHA_TYPES = [
   "baxia-nc",
   "captchafox",
   "tcaptcha",
+  "funcaptcha",
 ] as const
 export type CaptchaType = (typeof CAPTCHA_TYPES)[number]
 
