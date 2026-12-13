@@ -442,6 +442,7 @@ async function waitForPuzzle(
       } else {
         const summary = summarizeCanvas(sample)
         current = summary.blank ? undefined : summary
+        console.log(`[hcaptcha-debug] ready sample blank=${summary.blank} change=${last && typeof last !== "string" ? canvasChange(summary, last).toFixed(3) : "-"}`)
       }
       shown = current === undefined ? undefined : (shown ?? Date.now())
     }
@@ -885,6 +886,7 @@ async function awaitOutcome(
       .catch(() => false)
     if (!open) return solved(Math.max(1, Math.min(1500, until - Date.now())))
     const current = answered ? await canvasSnapshot(page, challenge, until - Date.now()) : undefined
+    if (current && answered) console.log(`[hcaptcha-debug] outcome change=${canvasChange(current, answered).toFixed(3)}`)
     if (current && answered && canvasChange(current, answered) >= NEW_IMAGE_CHANGE) {
       // A new image can also be the success animation; give the checkbox a moment.
       return solved(Math.max(1, Math.min(800, until - Date.now())))
