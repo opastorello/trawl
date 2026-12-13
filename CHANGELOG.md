@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Move the mouse along human-shaped paths throughout the hCaptcha solver instead of jumping to each target. Camoufox no longer animates pointer moves since the launcher migration. The pointer drifts around the widget during the pause before the checkbox and looks an image puzzle over before answering. Clicks, drags and the submit, refresh and audio controls glide onto their targets. The vision model's reply must now leave 6 seconds of the solve instead of 3, so the paced answer fits, and glides shorten as the deadline nears.
 
+### Fixed
+
+- Solve hCaptcha canvas puzzles whose sprites keep fading in and out instead of replacing every screen as "puzzle did not render". A puzzle counts as rendered when only a small part of it still moves, or when it has stayed visible for two seconds without settling, and that motion no longer reads as a new image after submitting (#338).
+
 ## [2.0.0] - 2026-12-08
 
 - Retain the verified native GeoIP snapshot as a pinned build resource instead of relying on expiring upstream release assets; preserve release PR runtime archives and installers for publication.
