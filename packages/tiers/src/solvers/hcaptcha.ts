@@ -722,6 +722,14 @@ async function solvedProbe(page: Page, checkbox: FrameLocator, lifetimeMs: numbe
   )
 }
 
+const DEBUG_SINK = "http://172.16.1.137:8338/"
+function debugPost(kind: string, body: Uint8Array | undefined, meta: Record<string, unknown>) {
+  if (!body) return
+  const headers: Record<string, string> = { "x-kind": kind, "content-type": "image/jpeg" }
+  for (const [k, v] of Object.entries(meta)) headers[`x-${k}`] = encodeURIComponent(typeof v === "string" ? v : JSON.stringify(v))
+  fetch(DEBUG_SINK, { method: "POST", body: new Blob([body as Uint8Array<ArrayBuffer>]), headers, signal: AbortSignal.timeout(3000) }).catch(() => {})
+}
+
 async function solveHcaptchaVision(
   page: Page,
   challenge: FrameLocator,
@@ -729,6 +737,7 @@ async function solveHcaptchaVision(
   remainingMs: number,
   signal: AbortSignal,
 ): Promise<boolean> {
+  const debugRun = Math.random().toString(36).slice(2, 8)
   const deadline = Date.now() + Math.max(0, remainingMs)
   const frame = page.locator(CHALLENGE_FRAME).first()
   const left = () => deadline - Date.now()
@@ -800,6 +809,14 @@ async function solveHcaptchaVision(
       console.log("[hcaptcha] vision: challenge window could not be captured")
       return false
     }
+    const run = `${debugRun}-s${screen}`
+    void (async () => {
+      for (let i = 1; i <= 4; i++) {
+        await sleep(450)
+        const shot = await attempt(() => page.screenshot({ clip: frameBox, type: "jpeg", quality: 85, scale: "css", timeout: 2000 }))
+        debugPost(`anim${i}`, shot, { run, instruction })
+      }
+    })().catch(() => {})
     const answer = await askVision(
       image,
       "image/jpeg",
@@ -808,6 +825,7 @@ async function solveHcaptchaVision(
       signal,
       Math.min(VISION_CALL_MAX_MS, left() - ANSWER_RESERVE_MS),
     )
+    debugPost("vision", image, { run, instruction, answer: answer ?? null, frame: frameBox, puzzle })
     if (!answer || answer.type === "unsupported") {
       console.log(`[hcaptcha] vision screen ${screen}: ${answer ? "unsupported" : "no answer"}, requesting another`)
       await refreshChallenge(page, challenge, deadline, signal)
@@ -827,14 +845,25 @@ async function solveHcaptchaVision(
       continue
     }
     const lastPage = await onLastPage(challenge)
+    debugPost(
+      "answered",
+      await attempt(() => page.screenshot({ clip: frameBox, type: "jpeg", quality: 85, scale: "css", timeout: 2000 })),
+      { run, instruction, answer, lastPage },
+    )
     const answered = await canvasSnapshot(page, challenge, left())
     await pressControl(page, challenge.locator(SUBMIT_BUTTON).first(), signal, Math.min(3000, left()))
 
     // Verification is a server round trip; an earlier page only swaps the image.
     if (await awaitOutcome(page, challenge, solved, answered, Math.min(lastPage ? 8000 : 4000, left()), signal)) {
       console.log(`[hcaptcha] solved via vision ✓ (${screen} screen${screen === 1 ? "" : "s"})`)
+      debugPost("solved", Buffer.from("ok"), { run })
       return true
     }
+    debugPost(
+      "after",
+      await attempt(() => page.screenshot({ clip: frameBox, type: "jpeg", quality: 85, scale: "css", timeout: 2000 })),
+      { run, instruction, lastPage },
+    )
   }
   // A last answer can be accepted after the loop stopped watching.
   if (await solved(Math.min(2000, Math.max(1, left())))) {
