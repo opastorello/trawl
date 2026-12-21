@@ -3,6 +3,7 @@ import { closeTemporaryContext, FINGERPRINT, newFreshContext } from "@trawl/brow
 import type { Cookie } from "@trawl/types"
 import { capturePageFavicons } from "../favicons"
 import { solvePageCaptchas } from "../solvers"
+import { solveAnubis } from "../solvers/anubis"
 import { hasBaxiaNcWidget, solveBaxiaNc } from "../solvers/baxiaNc"
 import { waitForBaxiaNavigation } from "../utils/baxiaWait"
 import { reportBlocked } from "../utils/blockedEvidence"
@@ -207,7 +208,18 @@ async function runBrowserTierTask<T extends 3 | 4>(
     }
 
     const remaining = budget.remaining()
-    const peekHtml = await page.content().catch(() => "")
+    let peekHtml = await page.content().catch(() => "")
+    // The browser tier reaches anubis pages too; solve the PoW here so the router below never
+    // sees a challenge it does not know.
+    if (capture.anubisDetected && hasAnubisChallenge(peekHtml) && (await solveAnubis(page, remaining, budget.signal))) {
+      if (
+        await page
+          .reload()
+          .then(() => true)
+          .catch(() => false)
+      )
+        peekHtml = await page.content().catch(() => "")
+    }
     const terminal = terminalResponseFailure(peekHtml, mainResponse.headers)
     if (terminal) {
       if (terminal.status === "blocked")
