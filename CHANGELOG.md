@@ -9,20 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Move the pointer along a human path in the Baxia NC solver. It relied on Camoufox's `humanize`, which is no longer enabled, so every drag jumped.
 - Return browser errors promptly when a page closes during navigation instead of waiting for the request deadline (#343).
 - Solve hCaptcha canvas puzzles whose sprites keep fading in and out instead of replacing every screen as "puzzle did not render". A puzzle counts as rendered when only a small part of it still moves, or when it has stayed visible for two seconds without settling, and that motion no longer reads as a new image after submitting. The vision model now gets three frames of such a puzzle, a second apart, because the item it needs can be faded out in any single one, and the prompt describes these sticker puzzles so the model recognises items such as whistles. Readiness timeouts report visible, blank and unavailable sample counts (#338).
 - Keep session hover points inside clipped visible regions, reject unavailable frame geometry, and clear stale pointer state when a click moves its target (#331).
 
 ### Added
 
+- Solve Baxia's puzzle-piece slider (`action=captchacappuzzle`), which chat.qwen.ai serves in place of the NC slider. The piece is matched by the outline of its hole and dropped on a human path; it is reported as `baxia-nc` and, like NC, only counts when a new `x5sec` cookie is issued.
+- Solve CaptchaFox widgets in the browser tiers. Detection follows the documented embed (a `.captchafox` container or any captchafox.com script), and pages that load it leave the HTTP tier for the browser. The solver presses the widget's own checkbox with a human-paced click, starts hidden widgets through the page's `captchafox.execute()`, and counts a solve only once the `cf-captcha-response` token is filled. Local handling stops on cancellation and leaves pages with multiple widgets unsolved.
 - Handle Kasada's challenge page, the `ips.js` page that sites such as costco.com and realestate.com.au serve with HTTP 429. The browser tier waits for the challenge to reload the page instead of returning the first 429 as a block, and the MITM proxy hands the page to the browser without `MITM_ESCALATE_429` (#340).
 - Add opt-in `RESIDENTIAL_PROXY_RECONNECTS` for bounded extra GET/HEAD attempts through selected residential pool endpoints within the original request deadline. Default to `0` and exclude POST, caller-supplied proxies and datacenter fallbacks (#349).
 - Add opt-in `STT_FORMAT=wav` or `flac` conversion for custom speech-to-text endpoints, preserving the original audio by default (#355).
 - Solve Anubis proof-of-work challenges in the browser tiers instead of waiting on the site's worker: the request process brute-forces the sha256 nonce, posts it to the pass-challenge endpoint and reloads once the challenge is gone. A difficulty above six is left to the site's own JavaScript.
-
 - Add `POST /sessions/:id/hover` and `POST /sessions/:id/mouse` for kept-page sessions. They move the browser's real mouse onto an element or point along a human-paced path, so the page records trusted pointer movement before an interaction such as a CAPTCHA. `frame` reaches into iframes, nested ones included. A target that does not show up returns 422 and keeps the session. Each path continues from where the last click, type, move or hCaptcha action left the pointer. The JavaScript client adds `hover()` and `mouse()` to sessions.
+- Add Tencent TCaptcha detection and browser-tier handling for embedded and popup widgets (#336). Keep request cancellation, deadlines and per-profile readiness checks. Read audio incrementally with a decoded size limit. Ordered-character graphics and the demo's audio screen remain unsupported; the popup path is not yet verified end to end.
+- Add experimental Arkose FunCaptcha detection and browser-tier handling with the configured vision model (#337). Bound detection and handling by the request budget and restrict completion messages to one visible provider frame. Retained results stay bound to the original visible iframe. Session tokens and navigation alone do not count as success. Provider acceptance remains unverified.
 
 ### Changed
+
+- Upgrade the development, CI and Docker runtime to Bun 1.5.0. Use its formatter outside Vue, JavaScript/TypeScript linter and workspace type checker. Retain Nuxt component typechecks, Biome Vue formatting and Biome lint coverage for Vue, HTML, CSS and JSON.
 
 - `/scrape` and `/sessions/:id/scrape` no longer return `body` when `html` already carries the page. Text responses had shipped every source byte a second time as a JSON object keyed by byte index, which made a 677 KB HTML page a 1.6 MB response and a 4 MB PDF a 55 MB response. Binary responses keep the byte array. The new `responseBody` request option restores it (`"raw"`) or returns a base64 string with `bodyEncoding: "base64"` (`"base64"`).
 
