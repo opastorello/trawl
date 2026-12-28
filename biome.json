@@ -62,20 +62,6 @@
       "formatter": {
         "enabled": true
       }
-    },
-    {
-      "includes": ["**/apps/desktop/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noDescendingSpecificity": "off",
-            "noNonNullAssertion": "off"
-          },
-          "complexity": {
-            "noImportantStyles": "off"
-          }
-        }
-      }
     }
   ],
   "formatter": {
